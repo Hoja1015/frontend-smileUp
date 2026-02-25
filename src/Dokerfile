@@ -1,0 +1,40 @@
+# 1. Utiliser une image PHP officielle avec Apache
+FROM php:8.2-apache
+
+# 2. Installer les dépendances système nécessaires
+RUN apt-get update && apt-get install -y \
+    libicu-dev \
+    libpq-dev \
+    libzip-dev \
+    zip \
+    unzip \
+    git \
+    && docker-php-ext-install intl opcache pdo pdo_mysql zip
+
+# 3. Configurer Apache pour pointer vers le dossier /public de Symfony
+ENV APACHE_DOCUMENT_ROOT /var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/000-default.conf
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf
+RUN a2enmod rewrite
+
+# 4. Installer Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# 5. Copier les fichiers du projet dans le conteneur
+COPY . /var/www/html
+
+# 6. Définir le répertoire de travail
+WORKDIR /var/www/html
+
+# 7. Installer les dépendances PHP (sans les scripts pour éviter les erreurs de build)
+ENV COMPOSER_ALLOW_SUPERUSER=1
+RUN composer install --no-dev --optimize-autoloader --no-scripts
+
+# 8. Donner les droits d'écriture pour le cache et les logs
+RUN chown -R www-data:www-data var
+
+# 9. Exposer le port 80 (par défaut sur Render)
+EXPOSE 80
+
+# 10. Lancer Apache en mode premier plan
+CMD ["apache2-foreground"]
