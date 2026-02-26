@@ -1,14 +1,20 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  // Si la variable VITE_API_URL existe (sur Vercel), on l'utilise.
+  // Sinon, on utilise localhost (sur ton PC).
+  baseURL: import.meta.env.VITE_API_URL 
+    ? `${import.meta.env.VITE_API_URL}/api` 
+    : 'http://localhost:8000/api',
   headers: { 'Content-Type': 'application/json' },
 })
 
 // Ajoute le token JWT automatiquement à chaque requête
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
   return config
 })
 
@@ -16,10 +22,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // On vérifie que err.response existe pour éviter de faire planter l'app
+    if (err.response && err.response.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      window.location.href = '/'
+      // Évite la redirection infinie si tu es déjà sur la page d'accueil
+      if (window.location.pathname !== '/') {
+        window.location.href = '/'
+      }
     }
     return Promise.reject(err)
   }
